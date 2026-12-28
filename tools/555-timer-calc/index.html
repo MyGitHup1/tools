@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>555 定时器频率计算</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+        .input-focus:focus { border-color: #fb923c; box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.15); }
+        .sch-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; fill: #f3f4f6; }
+        .sch-pin { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #9ca3af; }
+        .sch-note { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #6b7280; }
+        .wave-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; fill: #9ca3af; }
+        input[type=number]::-webkit-outer-spin-button,
+        input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+    </style>
+</head>
+<body class="bg-gray-900 min-h-screen text-gray-200">
+    <div class="max-w-6xl mx-auto px-4 py-6">
+
+        <!-- Header -->
+        <div class="flex items-center gap-3 mb-2">
+            <a href="../../index.html" class="text-orange-400 hover:text-orange-300 transition-colors text-sm flex items-center gap-1">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                返回
+            </a>
+            <span class="text-gray-600">|</span>
+            <span class="text-xs text-gray-600">555 定时器频率计算 v1.1</span>
+        </div>
+
+        <!-- Title -->
+        <div class="text-center mb-6">
+            <h1 class="text-3xl font-bold mb-1">
+                <span class="text-orange-400">⏱</span>
+                <span class="bg-gradient-to-r from-orange-400 via-amber-400 to-yellow-300 bg-clip-text text-transparent">555 定时器频率计算</span>
+            </h1>
+            <p class="text-gray-500 text-sm">无稳态多谐振荡器（Astable）· RA / RB / C 实时计算频率、占空比与输出波形</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- ==================== 左列：输入 + 公式 ==================== -->
+            <div class="space-y-6">
+                <!-- 参数输入 -->
+                <div class="bg-gray-800 rounded-xl p-6 border border-gray-700">
+                    <h2 class="text-lg font-semibold text-orange-400 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        参数输入（修改即实时计算）
+                    </h2>
+
+                    <div class="space-y-4">
+                        <!-- RA -->
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">RA（Vcc → DIS 之间的电阻）</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="ra" value="20" step="any" min="0"
+                                    class="input-focus flex-1 bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white outline-none transition-all">
+                                <select id="ra-unit" class="bg-gray-700 border border-gray-600 rounded-lg px-2 py-2 text-sm text-white outline-none">
+                                    <option value="1">Ω</option>
+                                    <option value="1e3" selected>kΩ</option>
+                                    <option value="1e6">MΩ</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- RB -->
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">RB（DIS → TH/TR 之间的电阻）</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="rb" value="30" step="any" min="0"
+                                    class="input-focus flex-1 bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white outline-none transition-all">
+                                <select id="rb-unit" class="bg-gray-700 border border-gray-600 rounded-lg px-2 py-2 text-sm text-white outline-none">
+                                    <option value="1">Ω</option>
+                                    <option value="1e3" selected>kΩ</option>
+                                    <option value="1e6">MΩ</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- C -->
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">C（TH/TR → GND 之间的定时电容）</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="c" value="470" step="any" min="0"
+                                    class="input-focus flex-1 bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white outline-none transition-all">
+                                <select id="c-unit" class="bg-gray-700 border border-gray-600 rounded-lg px-2 py-2 text-sm text-white outline-none">
+                                    <option value="1e-12" selected>pF</option>
+                                    <option value="1e-9">nF</option>
+                                    <option value="1e-6">µF</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Vcc -->
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Vcc 供电电压（不参与频率计算，用于校核与提示）</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="vcc" value="5" step="any" min="0"
+                                    class="input-focus flex-1 bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white outline-none transition-all">
+                                <span class="bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-300">V</span>
+                            </div>
+                        </div>
+
+                        <button id="btn-default"
+                            class="w-full py-2 bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium rounded-lg transition-colors text-sm border border-gray-600">
+                            恢复默认（20kΩ / 30kΩ / 470pF / 5V）
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 公式 -->
+                <div class="bg-gray-800 rounded-xl p-6 border border-gray-700">
+                    <h2 class="text-lg font-semibold text-orange-400 mb-3 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m-6 4h6m-6 4h4M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/>
+                        </svg>
+                        计算公式
+                    </h2>
+                    <div class="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-300 space-y-1.5">
+                        <div><span class="text-orange-400">tH</span> = 0.693 × (RA + RB) × C <span class="text-gray-500 text-xs">← 输出高电平，电容充电</span></div>
+                        <div><span class="text-sky-400">tL</span> = 0.693 × RB × C <span class="text-gray-500 text-xs">← 输出低电平，电容放电</span></div>
+                        <div><span class="text-emerald-400">f</span> = 1.44 / [(RA + 2·RB) × C]</div>
+                        <div><span class="text-purple-400">D</span> = (RA + RB) / (RA + 2·RB) × 100%</div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-3">0.693 = ln2，基于阈值 1/3 Vcc 与 2/3 Vcc 的标准理想公式，未计入比较器延迟与杂散电容。</p>
+                </div>
+            </div>
+
+            <!-- ==================== 右列：结果 + 电路图 ==================== -->
+            <div class="space-y-6">
+                <!-- 结果 -->
+                <div class="bg-gray-800 rounded-xl p-6 border border-gray-700">
+                    <h2 class="text-lg font-semibold text-orange-400 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        计算结果
+                    </h2>
+
+                    <div class="text-center py-3 bg-gray-900 rounded-lg border border-gray-700">
+                        <div class="text-xs text-gray-400 mb-1">振荡频率 f</div>
+                        <div id="res-f" class="text-4xl font-bold text-orange-400 tracking-tight">38.37 kHz</div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mt-4">
+                        <div class="bg-gray-900 rounded-lg px-4 py-3 border border-gray-700">
+                            <div class="text-xs text-gray-500">周期 T</div>
+                            <div id="res-T" class="text-lg font-semibold text-gray-100 mt-0.5">26.06 µs</div>
+                        </div>
+                        <div class="bg-gray-900 rounded-lg px-4 py-3 border border-gray-700">
+                            <div class="text-xs text-gray-500">占空比 D</div>
+                            <div id="res-d" class="text-lg font-semibold text-gray-100 mt-0.5">62.5%</div>
+                        </div>
+                        <div class="bg-gray-900 rounded-lg px-4 py-3 border border-gray-700">
+                            <div class="text-xs text-sky-400">高电平时间 tH</div>
+                            <div id="res-th" class="text-lg font-semibold text-gray-100 mt-0.5">16.29 µs</div>
+                        </div>
+                        <div class="bg-gray-900 rounded-lg px-4 py-3 border border-gray-700">
+                            <div class="text-xs text-sky-400">低电平时间 tL</div>
+                            <div id="res-tl" class="text-lg font-semibold text-gray-100 mt-0.5">9.77 µs</div>
+                        </div>
+                    </div>
+
+                    <!-- 动态提示 -->
+                    <div id="warnings" class="mt-4 space-y-2"></div>
+                </div>
+
+                <!-- 电路图 -->
+                <div class="bg-gray-800 rounded-xl p-6 border border-gray-700">
+                    <h2 class="text-lg font-semibold text-orange-400 mb-2 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        电路连接（无稳态接法）
+                    </h2>
+                    <p class="text-xs text-gray-500 mb-2">RA 从 Vcc 到 DIS，RB 从 DIS 到 TH / /TR，C 从 TH / /TR 到 GND；/RST 接 Vcc，CTL 悬空（建议 10nF 到地）</p>
+                    <div class="bg-gray-900 rounded-lg p-3">
+                        <svg viewBox="0 0 620 470" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+                            <!-- 导线 -->
+                            <g stroke="#9ca3af" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <!-- 顶部 +5V 母线 -->
+                                <path d="M100,40 H470"/>
+                                <!-- 母线 → Vcc pin -->
+                                <path d="M300,40 V110"/>
+                                <!-- 母线 → /RST -->
+                                <path d="M470,40 V150 H380"/>
+                                <!-- RA 连接 -->
+                                <path d="M120,40 V58"/>
+                                <path d="M120,110 V160"/>
+                                <!-- DIS 引线 -->
+                                <path d="M120,160 H220"/>
+                                <!-- RB 连接 -->
+                                <path d="M120,160 V182"/>
+                                <path d="M120,238 V285"/>
+                                <!-- /TR 引线 -->
+                                <path d="M120,285 H220"/>
+                                <!-- 节点 B 主干 → TH -->
+                                <path d="M120,285 V345 H250 V310"/>
+                                <!-- C 连接 -->
+                                <path d="M120,345 V372"/>
+                                <path d="M102,372 H138"/>
+                                <path d="M102,380 H138"/>
+                                <path d="M120,380 V410"/>
+                                <!-- C 地符号 -->
+                                <path d="M106,410 H134"/>
+                                <path d="M111,416 H129"/>
+                                <path d="M116,422 H124"/>
+                                <!-- GND pin -->
+                                <path d="M360,310 V410"/>
+                                <path d="M346,410 H374"/>
+                                <path d="M351,416 H369"/>
+                                <path d="M356,422 H364"/>
+                                <!-- CTL pin -->
+                                <path d="M320,310 V332" stroke-dasharray="3 3"/>
+                                <!-- OUT 引线 -->
+                                <path d="M380,220 H480"/>
+                            </g>
+
+                            <!-- RA / RB 电阻体 -->
+                            <rect x="113" y="58" width="14" height="52" rx="2" fill="#111827" stroke="#e5e7eb" stroke-width="1.5"/>
+                            <rect x="113" y="182" width="14" height="56" rx="2" fill="#111827" stroke="#e5e7eb" stroke-width="1.5"/>
+
+                            <!-- 555 方块 -->
+                            <rect x="220" y="110" width="160" height="200" rx="8" fill="#1f2937" stroke="#fb923c" stroke-width="2"/>
+                            <text x="300" y="203" text-anchor="middle" font-size="30" font-weight="700" fill="#f9fafb" font-family="ui-monospace, Consolas, monospace">555</text>
+                            <text x="300" y="222" text-anchor="middle" font-size="9" fill="#6b7280" font-family="ui-sans-serif, sans-serif" letter-spacing="2">TIMER</text>
+
+                            <!-- 引脚名 -->
+                            <text x="300" y="127" text-anchor="middle" class="sch-pin">Vcc</text>
+                            <text x="372" y="143" text-anchor="end" class="sch-pin" text-decoration="overline">RST</text>
+                            <text x="372" y="214" text-anchor="end" class="sch-pin">OUT</text>
+                            <text x="228" y="154" text-anchor="start" class="sch-pin">DIS</text>
+                            <text x="228" y="281" text-anchor="start" class="sch-pin" text-decoration="overline">TR</text>
+                            <text x="250" y="303" text-anchor="middle" class="sch-pin">TH</text>
+                            <text x="320" y="303" text-anchor="middle" class="sch-pin">CTL</text>
+                            <text x="360" y="303" text-anchor="middle" class="sch-pin">GND</text>
+
+                            <!-- 节点 -->
+                            <circle cx="120" cy="160" r="3.5" fill="#fb923c"/>
+                            <circle cx="120" cy="285" r="3.5" fill="#fb923c"/>
+                            <circle cx="120" cy="345" r="3.5" fill="#fb923c"/>
+
+                            <!-- CTL 悬空端 -->
+                            <circle cx="320" cy="336" r="3" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+                            <!-- OUT 端子 -->
+                            <circle cx="483" cy="220" r="3.5" fill="#fb923c"/>
+                            <text x="492" y="224" font-size="12" font-weight="700" fill="#fb923c" font-family="ui-monospace, Consolas, monospace">OUT</text>
+
+                            <!-- 动态数值标签 -->
+                            <text id="sch-vcc" x="385" y="28" text-anchor="middle" class="sch-lbl">Vcc = +5 V</text>
+                            <text id="sch-ra" x="104" y="88" text-anchor="end" class="sch-lbl">RA = 20 kΩ</text>
+                            <text id="sch-rb" x="104" y="214" text-anchor="end" class="sch-lbl">RB = 30 kΩ</text>
+                            <text id="sch-c" x="148" y="380" text-anchor="start" class="sch-lbl">C = 470 pF</text>
+
+                            <!-- 说明 -->
+                            <text x="330" y="352" text-anchor="start" class="sch-note">CTL 悬空（可接 10nF 到地）</text>
+                            <text x="120" y="440" text-anchor="middle" class="sch-note">GND</text>
+                            <text x="360" y="440" text-anchor="middle" class="sch-note">GND</text>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 波形 ==================== -->
+        <div class="mt-6 bg-gray-800 rounded-xl p-6 border border-gray-700">
+            <h2 class="text-lg font-semibold text-orange-400 mb-2 flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 17l4-8 4 4 4-6 4 8"/>
+                </svg>
+                实时波形（2 个周期，按当前占空比缩放）
+            </h2>
+            <div class="bg-gray-900 rounded-lg p-3">
+                <svg viewBox="0 0 660 250" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 参考虚线：2/3 Vcc、1/3 Vcc -->
+                    <line x1="50" y1="155" x2="620" y2="155" stroke="#374151" stroke-width="1" stroke-dasharray="4 4"/>
+                    <line x1="50" y1="205" x2="620" y2="205" stroke="#374151" stroke-width="1" stroke-dasharray="4 4"/>
+                    <!-- 时间轴 -->
+                    <line x1="50" y1="238" x2="620" y2="238" stroke="#4b5563" stroke-width="1"/>
+                    <text x="44" y="70" text-anchor="end" class="wave-lbl" fill="#fb923c">OUT</text>
+                    <text x="44" y="185" text-anchor="end" class="wave-lbl" fill="#38bdf8">Vc</text>
+                    <text x="628" y="158" text-anchor="start" font-size="9" fill="#6b7280" font-family="ui-monospace, monospace">2/3Vcc</text>
+                    <text x="628" y="208" text-anchor="start" font-size="9" fill="#6b7280" font-family="ui-monospace, monospace">1/3Vcc</text>
+                    <!-- 波形 -->
+                    <polyline id="wave-out" fill="none" stroke="#fb923c" stroke-width="2" stroke-linejoin="round" points=""/>
+                    <polyline id="wave-vc" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" points=""/>
+                    <!-- 时长标注 -->
+                    <text id="lbl-th" x="150" y="38" text-anchor="middle" class="wave-lbl" fill="#fdba74">tH</text>
+                    <text id="lbl-tl" x="200" y="122" text-anchor="middle" class="wave-lbl" fill="#93c5fd">tL</text>
+                </svg>
+            </div>
+            <p class="text-xs text-gray-500 mt-2">稳态周期内：输出高电平时电容从 1/3 Vcc 充到 2/3 Vcc（经 RA+RB），输出低电平时从 2/3 Vcc 放到 1/3 Vcc（经 RB）。波形为原理示意，三角波按线性近似绘制。</p>
+        </div>
+
+        <!-- ==================== 工程提示 ==================== -->
+        <div class="mt-6 bg-gray-800 rounded-xl p-6 border border-gray-700">
+            <h2 class="text-lg font-semibold text-orange-400 mb-3 flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86a2 2 0 001.74-2.99l-6.93-12.02a2 2 0 00-3.48 0L3.33 16.01A2 2 0 005.07 19z"/>
+                </svg>
+                工程提示与检查项
+            </h2>
+            <ul class="space-y-1.5 text-sm text-gray-400 list-disc pl-5">
+                <li>定时电容建议 <span class="text-gray-200">≥ 1nF</span> 且选 <span class="text-gray-200">C0G/NP0</span>（±1~2%）；X7R/Y5V 容差和温漂大，PCB 杂散电容（约 10~30pF）也会直接吃掉精度。</li>
+                <li>电阻用 1% 精度；RB 建议 ≥ 1kΩ，避免 DIS 放电电流过大。</li>
+                <li>Vcc 引脚就近放 <span class="text-gray-200">100nF + 10µF</span> 去耦，555 翻转瞬间电源电流尖峰大。</li>
+                <li>CTL（5 脚）经 10nF 到地可抑制控制电压噪声；/RST（4 脚）接 Vcc 防止误复位。</li>
+                <li>NE555 输出高电平约 Vcc−1.5V（带载更低），驱动 3.3V MCU 需分压/电平转换；灌电流能力强于拉电流。</li>
+                <li>频率 &gt;100kHz 或要求高精度时，改用 CMOS 555（TLC555 / LMC555）或 MCU 定时器 PWM。</li>
+            </ul>
+        </div>
+
+        <div class="text-center text-xs text-gray-600 mt-6">
+            所有计算均在浏览器本地完成 · 公式基于标准 555 无稳态（Astable）配置
+        </div>
+    </div>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const LN2 = Math.LN2;
+
+        // ---------- 格式化 ----------
+        function sig(x, n = 4) {
+            if (!isFinite(x) || x === 0) return '0';
+            return Number(x.toPrecision(n)).toString();
+        }
+        function fmtR(r) {
+            if (r >= 1e6) return sig(r / 1e6) + ' MΩ';
+            if (r >= 1e3) return sig(r / 1e3) + ' kΩ';
+            return sig(r) + ' Ω';
+        }
+        function fmtC(c) {
+            if (c >= 1e-6) return sig(c * 1e6) + ' µF';
+            if (c >= 1e-9) return sig(c * 1e9) + ' nF';
+            if (c >= 1e-12) return sig(c * 1e12) + ' pF';
+            return sig(c * 1e15) + ' fF';
+        }
+        function fmtFreq(f) {
+            if (f >= 1e6) return sig(f / 1e6) + ' MHz';
+            if (f >= 1e3) return sig(f / 1e3) + ' kHz';
+            return sig(f) + ' Hz';
+        }
+        function fmtT(s) {
+            if (s >= 1) return sig(s) + ' s';
+            if (s >= 1e-3) return sig(s * 1e3) + ' ms';
+            if (s >= 1e-6) return sig(s * 1e6) + ' µs';
+            if (s >= 1e-9) return sig(s * 1e9) + ' ns';
+            return sig(s * 1e12) + ' ps';
+        }
+
+        // ---------- 警告渲染 ----------
+        function renderWarnings(list) {
+            const box = $('warnings');
+            if (!list.length) {
+                box.innerHTML = `<div class="flex gap-2 items-start text-xs rounded-lg px-3 py-2 border bg-emerald-500/10 border-emerald-500/30 text-emerald-300">
+                    <span>&#10003;</span><span>参数在常规范围内，可直接按标准公式使用。</span></div>`;
+                return;
+            }
+            const style = {
+                warn: 'bg-amber-500/10 border-amber-500/30 text-amber-300',
+                danger: 'bg-red-500/10 border-red-500/30 text-red-300',
+                info: 'bg-sky-500/10 border-sky-500/30 text-sky-300',
+            };
+            const icon = { warn: '&#9888;', danger: '&#10007;', info: '&#8505;' };
+            box.innerHTML = list.map(w =>
+                `<div class="flex gap-2 items-start text-xs rounded-lg px-3 py-2 border ${style[w.t]}">
+                    <span>${icon[w.t]}</span><span>${w.msg}</span></div>`
+            ).join('');
+        }
+
+        // ---------- 展示为空 ----------
+        function clearResult() {
+            $('res-f').textContent = '—';
+            $('res-T').textContent = '—';
+            $('res-d').textContent = '—';
+            $('res-th').textContent = '—';
+            $('res-tl').textContent = '—';
+            renderWarnings([{ t: 'danger', msg: '输入无效：RA、RB、C 必须为大于 0 的数值。' }]);
+        }
+
+        // ---------- 主计算 ----------
+        function calc() {
+            const raVal = parseFloat($('ra').value);
+            const rbVal = parseFloat($('rb').value);
+            const cVal  = parseFloat($('c').value);
+            const vcc   = parseFloat($('vcc').value);
+
+            const RA = raVal * parseFloat($('ra-unit').value);
+            const RB = rbVal * parseFloat($('rb-unit').value);
+            const C  = cVal  * parseFloat($('c-unit').value);
+
+            // 电路图数值标签始终同步
+            $('sch-vcc').textContent = 'Vcc = +' + (isNaN(vcc) ? '?' : sig(vcc, 3)) + ' V';
+            if (isFinite(RA) && RA > 0) $('sch-ra').textContent = 'RA = ' + fmtR(RA);
+            if (isFinite(RB) && RB > 0) $('sch-rb').textContent = 'RB = ' + fmtR(RB);
+            if (isFinite(C) && C > 0)   $('sch-c').textContent  = 'C = ' + fmtC(C);
+
+            if (!(RA > 0) || !(RB > 0) || !(C > 0)) { clearResult(); return; }
+
+            // 555 无稳态标准公式
+            const tH = LN2 * (RA + RB) * C;   // 高电平时间（充电）
+            const tL = LN2 * RB * C;          // 低电平时间（放电）
+            const T  = tH + tL;               // 周期
+            const f  = 1 / T;                 // 频率
+            const D  = tH / T * 100;          // 占空比 %
+
+            // 结果
+            $('res-f').textContent  = fmtFreq(f);
+            $('res-T').textContent  = fmtT(T);
+            $('res-d').textContent  = D.toFixed(1) + '%';
+            $('res-th').textContent = fmtT(tH);
+            $('res-tl').textContent = fmtT(tL);
+
+            // ---- 动态提示 ----
+            const warns = [];
+            if (C < 1e-9) {
+                warns.push({ t: 'warn', msg: `定时电容 C = ${fmtC(C)} < 1nF：PCB/面包板杂散电容（约 10~30pF）会造成明显频偏（C=470pF 时约 2~6%），建议 C ≥ 1nF 的 C0G/NP0，或改用 CMOS 555 / MCU 定时器。` });
+            }
+            if (f > 1e5) {
+                warns.push({ t: 'warn', msg: `频率 ${fmtFreq(f)} 已超过 100kHz：NE555（双极型）比较器延迟与输出上升沿成为主要误差，建议 TLC555 / LMC555 或 MCU PWM。` });
+            }
+            if (RB < 1e3) {
+                const idis = (vcc > 0 ? vcc : 5) / (3 * RB);
+                warns.push({ t: 'warn', msg: `RB = ${fmtR(RB)} < 1kΩ：DIS 放电电流约 Vcc/(3·RB) ≈ ${sig(idis * 1e3, 3)} mA，接近/超过 NE555 放电脚承受能力，建议 RB ≥ 1kΩ。` });
+            }
+            if (RA < 1e3) {
+                warns.push({ t: 'warn', msg: `RA = ${fmtR(RA)} < 1kΩ：电阻过小，建议 RA ≥ 1kΩ（典型 1kΩ~1MΩ）。` });
+            }
+            if (vcc > 0 && (vcc < 4.5 || vcc > 15)) {
+                warns.push({ t: 'warn', msg: `Vcc = ${sig(vcc, 3)}V 超出 NE555 常规工作范围（4.5~15V，绝对最大 16V；TLC555 为 2~15V），请确认器件型号。` });
+            }
+            if (f >= 36500 && f <= 39500) {
+                warns.push({ t: 'info', msg: `当前频率 ${fmtFreq(f)} ≈ 38kHz，接近红外遥控载波频段（HS0038 / VS1838B 等接收头中心 38kHz）。实际频率受 C 容差影响较大，量产建议用 38kHz 晶振基准或 MCU PWM。` });
+            }
+            renderWarnings(warns);
+
+            // ---- 波形 ----
+            const x0 = 50, W = 570, P = W / 2;
+            const xH = P * (D / 100);
+            const outPts = [
+                [x0, 50], [x0 + xH, 50], [x0 + xH, 95], [x0 + P, 95],
+                [x0 + P, 50], [x0 + P + xH, 50], [x0 + P + xH, 95], [x0 + W, 95]
+            ].map(p => p[0].toFixed(1) + ',' + p[1]).join(' ');
+            const vcPts = [
+                [x0, 205], [x0 + xH, 155], [x0 + P, 205],
+                [x0 + P + xH, 155], [x0 + W, 205]
+            ].map(p => p[0].toFixed(1) + ',' + p[1]).join(' ');
+            $('wave-out').setAttribute('points', outPts);
+            $('wave-vc').setAttribute('points', vcPts);
+
+            const lblTH = $('lbl-th'), lblTL = $('lbl-tl');
+            lblTH.setAttribute('x', (x0 + xH / 2).toFixed(1));
+            lblTH.textContent = 'tH ' + fmtT(tH);
+            lblTL.setAttribute('x', (x0 + xH + (P - xH) / 2).toFixed(1));
+            lblTL.textContent = 'tL ' + fmtT(tL);
+        }
+
+        // ---------- 事件绑定 ----------
+        ['ra', 'ra-unit', 'rb', 'rb-unit', 'c', 'c-unit', 'vcc'].forEach(id => {
+            $(id).addEventListener('input', calc);
+            $(id).addEventListener('change', calc);
+        });
+
+        $('btn-default').addEventListener('click', () => {
+            $('ra').value = 20; $('ra-unit').value = '1e3';
+            $('rb').value = 30; $('rb-unit').value = '1e3';
+            $('c').value = 470; $('c-unit').value = '1e-12';
+            $('vcc').value = 5;
+            calc();
+        });
+
+        // 初始化
+        calc();
+    </script>
+</body>
+</html>
