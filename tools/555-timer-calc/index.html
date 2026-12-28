@@ -33,7 +33,7 @@
                 <span class="bg-gradient-to-r from-orange-400 via-amber-400 to-yellow-300 bg-clip-text text-transparent">555 定时器频率计算</span>
             </h1>
             <span class="text-[11px] text-gray-500 hidden md:inline">无稳态多谐振荡器 · RA / RB / C 实时计算</span>
-            <span class="ml-auto text-[11px] text-gray-600">v1.2</span>
+            <span class="ml-auto text-[11px] text-gray-600">v1.3</span>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
@@ -240,7 +240,7 @@
                             <text x="628" y="183" text-anchor="start" font-size="9" fill="#6b7280" font-family="ui-monospace, monospace">1/3Vcc</text>
                             <!-- 波形 -->
                             <polyline id="wave-out" fill="none" stroke="#fb923c" stroke-width="2" stroke-linejoin="round" points=""/>
-                            <polyline id="wave-vc" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" points=""/>
+                            <path id="wave-vc" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" d=""/>
                             <!-- 时长标注 -->
                             <text id="lbl-th" x="150" y="28" text-anchor="middle" class="wave-lbl" fill="#fdba74">tH</text>
                             <text id="lbl-tl" x="200" y="112" text-anchor="middle" class="wave-lbl" fill="#93c5fd">tL</text>
@@ -260,17 +260,17 @@
                     <div><span class="text-emerald-400">f</span> = 1.44 / [(RA + 2·RB) × C]</div>
                     <div><span class="text-purple-400">D</span> = (RA + RB) / (RA + 2·RB) × 100%</div>
                 </div>
-                <p class="text-[10px] text-gray-500 mt-1.5">0.693 = ln2，基于阈值 1/3 Vcc 与 2/3 Vcc 的标准理想公式，未计入比较器延迟与杂散电容。适用于 NE555 / TLC555 / ICM7555 等所有 555 型器件。</p>
+                <p class="text-[10px] text-gray-500 mt-1.5">0.693 = ln2。基于阈值 1/3 Vcc 与 2/3 Vcc 的理想模型，未计入器件内部延迟、放电管压降、输出负载及寄生参数。适用于典型 555 阈值结构的估算，实际设计请以具体型号数据手册为准。</p>
             </details>
 
             <details class="bg-gray-800 rounded-lg border border-gray-700 px-4 py-2">
                 <summary class="cursor-pointer text-xs text-gray-400 select-none">工程提示与检查项</summary>
                 <ul class="mt-2 space-y-1 text-xs text-gray-400 list-disc pl-4">
-                    <li>定时电容建议 <span class="text-gray-200">≥ 1nF</span> 且选 <span class="text-gray-200">C0G/NP0</span>（±1~2%）；X7R/Y5V 容差和温漂大，PCB 杂散电容（约 10~30pF）也会直接吃掉精度。</li>
-                    <li>电阻用 1% 精度；RB 建议 ≥ 1kΩ，避免 DIS 放电电流过大。</li>
-                    <li>Vcc 引脚就近放 <span class="text-gray-200">100nF + 10µF</span> 去耦；CTL（5 脚）经 10nF 到地可抑制噪声；/RST（4 脚）接 Vcc 防止误复位。</li>
-                    <li>NE555 输出高电平约 Vcc−1.5V；CMOS 版（ICM7555 等）为轨到轨，驱动 3.3V MCU 时注意 5V 电平是否可接受。</li>
-                    <li>频率 &gt;100kHz 或要求高精度时，改用 CMOS 555 或 MCU 定时器 PWM。</li>
+                    <li>定时电容优先选 <span class="text-gray-200">C0G/NP0</span>，并结合频率、精度和板级寄生参数选值。电容很小时，几 pF 的寄生电容也可能造成明显频偏；并非所有场景都必须 ≥1nF。</li>
+                    <li>定时电阻建议选 1% 精度。RA、RB 不存在适用于所有 555 型号和供电条件的统一安全下限，应结合放电脚电流、数据手册和实际电路核算。</li>
+                    <li>VCC 与 GND 引脚附近通常应放置 100nF 去耦电容；是否增加储能电容、CTL（5 脚）是否需要约 10nF 对地去耦，应结合布线和器件手册决定；/RESET（4 脚）不用时通常接高电平。</li>
+                    <li>双极型 NE555 与 CMOS 版本的输出高低电平、驱动能力和静态电流不同。连接 3.3V MCU 前，必须核对具体型号的输出电平及 MCU 输入绝对最大额定值。</li>
+                    <li>高频或高精度应用不能仅凭一个固定频率门槛判断是否适用；需考虑具体型号的传播延迟、放电能力、占空比和元件误差。要求稳定频率时可考虑 MCU 定时器或专用振荡器。</li>
                 </ul>
             </details>
         </div>
@@ -334,13 +334,17 @@
         }
 
         // ---------- 展示为空 ----------
-        function clearResult() {
+        function clearResult(message = '输入无效：RA、RB、C 必须为有限的正数，Vcc 必须为有限的正电压。') {
             $('res-f').textContent = '—';
             $('res-T').textContent = '—';
             $('res-d').textContent = '—';
             $('res-th').textContent = '—';
             $('res-tl').textContent = '—';
-            renderWarnings([{ t: 'danger', msg: '输入无效：RA、RB、C 必须为大于 0 的数值。' }]);
+            $('wave-out').setAttribute('points', '');
+            $('wave-vc').setAttribute('d', '');
+            $('lbl-th').textContent = 'tH';
+            $('lbl-tl').textContent = 'tL';
+            renderWarnings([{ t: 'danger', msg: message }]);
         }
 
         // ---------- 主计算 ----------
@@ -354,13 +358,16 @@
             const RB = rbVal * parseFloat($('rb-unit').value);
             const C  = cVal  * parseFloat($('c-unit').value);
 
-            // 电路图数值标签始终同步
-            $('sch-vcc').textContent = 'Vcc = +' + (isNaN(vcc) ? '?' : sig(vcc, 3)) + ' V';
-            if (isFinite(RA) && RA > 0) $('sch-ra').textContent = 'RA = ' + fmtR(RA);
-            if (isFinite(RB) && RB > 0) $('sch-rb').textContent = 'RB = ' + fmtR(RB);
-            if (isFinite(C) && C > 0)   $('sch-c').textContent  = 'C = ' + fmtC(C);
+            // 电路图标签同步显示当前输入；无效值不保留旧数值
+            $('sch-vcc').textContent = 'Vcc = ' + (Number.isFinite(vcc) && vcc > 0 ? '+' + sig(vcc, 3) + ' V' : '无效');
+            $('sch-ra').textContent = 'RA = ' + (Number.isFinite(RA) && RA > 0 ? fmtR(RA) : '无效');
+            $('sch-rb').textContent = 'RB = ' + (Number.isFinite(RB) && RB > 0 ? fmtR(RB) : '无效');
+            $('sch-c').textContent  = 'C = ' + (Number.isFinite(C) && C > 0 ? fmtC(C) : '无效');
 
-            if (!(RA > 0) || !(RB > 0) || !(C > 0)) { clearResult(); return; }
+            if (![RA, RB, C, vcc].every(Number.isFinite) || RA <= 0 || RB <= 0 || C <= 0 || vcc <= 0) {
+                clearResult();
+                return;
+            }
 
             // 555 无稳态标准公式
             const tH = LN2 * (RA + RB) * C;   // 高电平时间（充电）
@@ -368,6 +375,12 @@
             const T  = tH + tL;               // 周期
             const f  = 1 / T;                 // 频率
             const D  = tH / T * 100;          // 占空比 %
+
+            // 防止极端输入导致溢出、下溢或无穷大结果
+            if (![tH, tL, T, f, D].every(Number.isFinite) || tH <= 0 || tL <= 0 || T <= 0 || f <= 0) {
+                clearResult('数值超出可计算范围。请调整 RA、RB、C 的数值或单位。');
+                return;
+            }
 
             // 结果
             $('res-f').textContent  = fmtFreq(f);
@@ -384,15 +397,17 @@
             if (f > 1e5) {
                 warns.push({ t: 'warn', msg: `频率 ${fmtFreq(f)} 已超过 100kHz：NE555（双极型）比较器延迟与输出上升沿成为主要误差，建议 CMOS 555（TLC555 / LMC555 / ICM7555）或 MCU PWM。` });
             }
-            if (RB < 1e3) {
-                const idis = (vcc > 0 ? vcc : 5) / (3 * RB);
-                warns.push({ t: 'warn', msg: `RB = ${fmtR(RB)} < 1kΩ：DIS 放电电流约 Vcc/(3·RB) ≈ ${sig(idis * 1e3, 3)} mA，接近/超过放电脚承受能力，建议 RB ≥ 1kΩ。` });
+            if (RB < 1e3 || RA < 1e3) {
+                // 放电管导通初期的粗略电流：RA 支路 + 定时电容经 RB 的支路。
+                // 忽略放电管压降，作为偏保守的理想上限估算，不代替数据手册校核。
+                const idis = vcc / RA + (2 * vcc / 3) / RB;
+                warns.push({ t: 'warn', msg: '当前电阻值偏低。放电管导通初期的电流粗略上限约为 Vcc/RA + (2·Vcc/3)/RB ≈ ' + sig(idis * 1e3, 3) + ' mA（未计放电管压降）。请按具体 555 型号的数据手册核对 DIS 脚允许电流及功耗；不能仅用 RB≥1kΩ 判断安全。' });
             }
             if (RA < 1e3) {
                 warns.push({ t: 'warn', msg: `RA = ${fmtR(RA)} < 1kΩ：电阻过小，建议 RA ≥ 1kΩ（典型 1kΩ~1MΩ）。` });
             }
-            if (vcc > 0 && (vcc < 4.5 || vcc > 15)) {
-                warns.push({ t: 'warn', msg: `Vcc = ${sig(vcc, 3)}V 超出 NE555 常规工作范围（4.5~15V，绝对最大 16V；TLC555 2~15V，ICM7555 2~18V），请确认器件型号。` });
+            if (vcc < 4.5 || vcc > 16) {
+                warns.push({ t: 'warn', msg: 'Vcc = ' + sig(vcc, 3) + 'V：若使用 TI NE555，其推荐工作电源范围为 4.5~16V，绝对最大额定值为 18V。其他厂商及 CMOS 版本的范围可能不同，请以手中器件的具体数据手册为准。' });
             }
             if (f >= 36500 && f <= 39500) {
                 warns.push({ t: 'info', msg: `当前频率 ${fmtFreq(f)} ≈ 38kHz，接近红外遥控载波频段（HS0038 / VS1838B 等接收头中心 38kHz）。实际频率受 C 容差影响较大，量产建议用 38kHz 晶振基准或 MCU PWM。` });
@@ -406,12 +421,29 @@
                 [x0, 40], [x0 + xH, 40], [x0 + xH, 85], [x0 + P, 85],
                 [x0 + P, 40], [x0 + P + xH, 40], [x0 + P + xH, 85], [x0 + W, 85]
             ].map(p => p[0].toFixed(1) + ',' + p[1]).join(' ');
-            const vcPts = [
-                [x0, 180], [x0 + xH, 135], [x0 + P, 180],
-                [x0 + P + xH, 135], [x0 + W, 180]
-            ].map(p => p[0].toFixed(1) + ',' + p[1]).join(' ');
+            // 定时电容电压按 RC 指数规律绘制：充电 1/3→2/3 Vcc，放电 2/3→1/3 Vcc
+            // 图中纵轴仅显示 1/3~2/3 Vcc 的区间。
+            const vcPath = [];
+            const samples = 32;
+            for (let cycle = 0; cycle < 2; cycle++) {
+                const baseX = x0 + cycle * P;
+                for (let i = 0; i <= samples; i++) {
+                    const u = i / samples;
+                    const vc = 1 - (2 / 3) * Math.exp(-LN2 * u);
+                    const y = 180 - (3 * vc - 1) * 45;
+                    const x = baseX + u * xH;
+                    vcPath.push((i === 0 && cycle === 0 ? 'M' : 'L') + x.toFixed(2) + ',' + y.toFixed(2));
+                }
+                for (let i = 1; i <= samples; i++) {
+                    const u = i / samples;
+                    const vc = (2 / 3) * Math.exp(-LN2 * u);
+                    const y = 180 - (3 * vc - 1) * 45;
+                    const x = baseX + xH + u * (P - xH);
+                    vcPath.push('L' + x.toFixed(2) + ',' + y.toFixed(2));
+                }
+            }
             $('wave-out').setAttribute('points', outPts);
-            $('wave-vc').setAttribute('points', vcPts);
+            $('wave-vc').setAttribute('d', vcPath.join(' '));
 
             const lblTH = $('lbl-th'), lblTL = $('lbl-tl');
             lblTH.setAttribute('x', (x0 + xH / 2).toFixed(1));
