@@ -33,7 +33,7 @@
                 <span class="bg-gradient-to-r from-orange-400 via-amber-400 to-yellow-300 bg-clip-text text-transparent">555 定时器频率计算</span>
             </h1>
             <span class="text-[11px] text-gray-500 hidden md:inline">无稳态多谐振荡器 · RA / RB / C 实时计算</span>
-            <span class="ml-auto text-[11px] text-gray-600">v1.3</span>
+            <span class="ml-auto text-[11px] text-gray-600">v1.4</span>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
@@ -43,6 +43,15 @@
                 <h2 class="text-sm font-semibold text-orange-400 mb-3">参数输入 <span class="text-[10px] text-gray-500 font-normal">修改即实时计算</span></h2>
 
                 <div class="space-y-2.5">
+                    <!-- 器件类型 -->
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-0.5">器件类型 <span class="text-gray-600">决定告警阈值</span></label>
+                        <select id="chip" class="input-focus w-full bg-gray-700 border border-gray-600 rounded-md px-2 py-1.5 text-xs text-white outline-none transition-all">
+                            <option value="bipolar">NE555（双极型）</option>
+                            <option value="cmos" selected>CMOS 555（ICM7555 / TLC555 等）</option>
+                            <option value="custom">自定义 / 不做器件校核</option>
+                        </select>
+                    </div>
                     <!-- RA -->
                     <div>
                         <label class="block text-[11px] text-gray-400 mb-0.5">RA <span class="text-gray-600">Vcc → DIS</span></label>
@@ -154,7 +163,7 @@
                         <!-- 555 方块 -->
                         <rect x="220" y="110" width="160" height="200" rx="8" fill="#1f2937" stroke="#fb923c" stroke-width="2"/>
                         <text x="300" y="203" text-anchor="middle" font-size="30" font-weight="700" fill="#f9fafb" font-family="ui-monospace, Consolas, monospace">555</text>
-                        <text x="300" y="222" text-anchor="middle" font-size="9" fill="#6b7280" font-family="ui-sans-serif, sans-serif" letter-spacing="2">TIMER</text>
+                        <text id="sch-chip" x="300" y="222" text-anchor="middle" font-size="9" fill="#6b7280" font-family="ui-sans-serif, sans-serif" letter-spacing="1">CMOS 555</text>
 
                         <!-- 引脚名 -->
                         <text x="300" y="127" text-anchor="middle" class="sch-pin">Vcc</text>
@@ -266,11 +275,11 @@
             <details class="bg-gray-800 rounded-lg border border-gray-700 px-4 py-2">
                 <summary class="cursor-pointer text-xs text-gray-400 select-none">工程提示与检查项</summary>
                 <ul class="mt-2 space-y-1 text-xs text-gray-400 list-disc pl-4">
-                    <li>定时电容优先选 <span class="text-gray-200">C0G/NP0</span>，并结合频率、精度和板级寄生参数选值。电容很小时，几 pF 的寄生电容也可能造成明显频偏；并非所有场景都必须 ≥1nF。</li>
-                    <li>定时电阻建议选 1% 精度。RA、RB 不存在适用于所有 555 型号和供电条件的统一安全下限，应结合放电脚电流、数据手册和实际电路核算。</li>
-                    <li>VCC 与 GND 引脚附近通常应放置 100nF 去耦电容；是否增加储能电容、CTL（5 脚）是否需要约 10nF 对地去耦，应结合布线和器件手册决定；/RESET（4 脚）不用时通常接高电平。</li>
-                    <li>双极型 NE555 与 CMOS 版本的输出高低电平、驱动能力和静态电流不同。连接 3.3V MCU 前，必须核对具体型号的输出电平及 MCU 输入绝对最大额定值。</li>
-                    <li>高频或高精度应用不能仅凭一个固定频率门槛判断是否适用；需考虑具体型号的传播延迟、放电能力、占空比和元件误差。要求稳定频率时可考虑 MCU 定时器或专用振荡器。</li>
+                    <li>定时电容优先选 <span class="text-gray-200">C0G/NP0</span>（±1~2%）；典型建议 C ≥ 1nF，但并非硬性门槛——PCB 杂散电容约 10~30pF，C 很小时会直接改变总定时电容和频率，应按实际布线估算。</li>
+                    <li>定时电阻建议 1% 精度；RA、RB 典型取 1kΩ~1MΩ，下限取决于 DIS 放电脚允许电流与功耗（本工具会给出粗略电流估算），按具体型号数据手册核对。</li>
+                    <li>VCC–GND 就近 100nF 去耦；NE555 通常再加 10µF 储能，CTL（5 脚）典型 10nF 到地（部分 CMOS 版手册称无需去耦）；/RESET（4 脚）不用时接高电平。</li>
+                    <li>NE555 输出高电平约 Vcc−1.5V，CMOS 版接近轨到轨；连接 3.3V MCU 前核对 MCU 输入绝对最大额定值，必要时分压或电平转换。</li>
+                    <li>NE555 实用频率约 100kHz 以内，CMOS 555 可达 MHz 级（视型号）；要求稳定频率时用 MCU 定时器或晶振基准。以上数值为典型值/经验值，最终以所用型号数据手册为准。</li>
                 </ul>
             </details>
         </div>
@@ -283,6 +292,23 @@
     <script>
         const $ = id => document.getElementById(id);
         const LN2 = Math.LN2;
+
+        // ---------- 器件档位（典型值/经验值，仅用于告警，不参与频率计算；以具体型号 datasheet 为准） ----------
+        const CHIPS = {
+            bipolar: {
+                label: 'NE555（双极型）', svg: 'NE555',
+                vccMin: 4.5, vccMax: 16, fMax: 1e5, rMin: 1e3,
+                fNote: 'NE555 比较器延迟与输出上升沿成为主要误差，建议换 CMOS 555 或 MCU PWM。',
+                vccNote: 'TI NE555 推荐工作电源 4.5~16V、绝对最大 18V；其他厂商以手册为准。'
+            },
+            cmos: {
+                label: 'CMOS 555', svg: 'CMOS 555',
+                vccMin: 2, vccMax: 18, fMax: 1e6, rMin: 1e3,
+                fNote: '接近/超过 CMOS 555 家族常见标称上限（约 1MHz，视型号而定），传播延迟、放电能力与占空比误差需按手册核对；更高频率建议 MCU PWM 或专用振荡器。',
+                vccNote: 'CMOS 555 家族常见覆盖 2~18V，但各型号差异大（如华冠 ICM7555M/TR 标注 4.5~15V、TLC555 为 2~15V），请以手中型号数据手册为准。'
+            },
+            custom: { label: '自定义', svg: '555 TIMER', vccMin: null, vccMax: null, fMax: null, rMin: null }
+        };
 
         // ---------- 格式化 ----------
         function sig(x, n = 4) {
@@ -349,6 +375,7 @@
 
         // ---------- 主计算 ----------
         function calc() {
+            const chip = CHIPS[$('chip').value] || CHIPS.cmos;
             const raVal = parseFloat($('ra').value);
             const rbVal = parseFloat($('rb').value);
             const cVal  = parseFloat($('c').value);
@@ -363,6 +390,7 @@
             $('sch-ra').textContent = 'RA = ' + (Number.isFinite(RA) && RA > 0 ? fmtR(RA) : '无效');
             $('sch-rb').textContent = 'RB = ' + (Number.isFinite(RB) && RB > 0 ? fmtR(RB) : '无效');
             $('sch-c').textContent  = 'C = ' + (Number.isFinite(C) && C > 0 ? fmtC(C) : '无效');
+            $('sch-chip').textContent = chip.svg;
 
             if (![RA, RB, C, vcc].every(Number.isFinite) || RA <= 0 || RB <= 0 || C <= 0 || vcc <= 0) {
                 clearResult();
@@ -389,25 +417,26 @@
             $('res-th').textContent = fmtT(tH);
             $('res-tl').textContent = fmtT(tL);
 
-            // ---- 动态提示 ----
+            // ---- 动态提示：阈值随器件档位切换，custom 不做器件校核 ----
             const warns = [];
-            if (C < 1e-9) {
-                warns.push({ t: 'warn', msg: `定时电容 C = ${fmtC(C)} < 1nF：PCB/面包板杂散电容（约 10~30pF）会造成明显频偏（C=470pF 时约 2~6%），建议 C ≥ 1nF 的 C0G/NP0，或改用 CMOS 555 / MCU 定时器。` });
+            // 杂散电容按占比动态判断，不用固定的 C<1nF 门槛
+            const strayLo = 10e-12, strayHi = 30e-12;   // PCB/面包板典型杂散电容
+            const strayLoPct = strayLo / C * 100, strayHiPct = strayHi / C * 100;
+            if (strayLoPct > 100) {
+                warns.push({ t: 'danger', msg: `C = ${fmtC(C)} 已小于典型 PCB/面包板杂散电容（10~30pF）：实际定时电容由布线寄生参数主导，公式结果基本不可用。请增大 C（C0G/NP0，至少数倍于杂散电容）后按比例调小电阻，或改用 MCU 定时器/晶振基准。` });
+            } else if (strayHiPct >= 2) {
+                warns.push({ t: 'warn', msg: `C = ${fmtC(C)} 偏小：PCB/面包板杂散电容约 10~30pF，相当于当前 C 的 ${sig(strayLoPct, 2)}%~${sig(strayHiPct, 2)}%，会并联进总定时电容并造成同量级频偏（实际频率偏低）。建议选 C0G/NP0 并把杂散电容计入总 C，或增大 C 后按比例调小电阻。` });
             }
-            if (f > 1e5) {
-                warns.push({ t: 'warn', msg: `频率 ${fmtFreq(f)} 已超过 100kHz：NE555（双极型）比较器延迟与输出上升沿成为主要误差，建议 CMOS 555（TLC555 / LMC555 / ICM7555）或 MCU PWM。` });
+            if (chip.fMax && f > chip.fMax) {
+                warns.push({ t: 'warn', msg: `频率 ${fmtFreq(f)} 超过当前器件档位（${chip.label}）的实用上限约 ${fmtFreq(chip.fMax)}：${chip.fNote}` });
             }
-            if (RB < 1e3 || RA < 1e3) {
-                // 放电管导通初期的粗略电流：RA 支路 + 定时电容经 RB 的支路。
-                // 忽略放电管压降，作为偏保守的理想上限估算，不代替数据手册校核。
+            if (chip.rMin && (RB < chip.rMin || RA < chip.rMin)) {
+                // 放电管导通初期的粗略电流上限：RA 支路 + 定时电容经 RB 的支路，忽略放电管压降
                 const idis = vcc / RA + (2 * vcc / 3) / RB;
-                warns.push({ t: 'warn', msg: '当前电阻值偏低。放电管导通初期的电流粗略上限约为 Vcc/RA + (2·Vcc/3)/RB ≈ ' + sig(idis * 1e3, 3) + ' mA（未计放电管压降）。请按具体 555 型号的数据手册核对 DIS 脚允许电流及功耗；不能仅用 RB≥1kΩ 判断安全。' });
+                warns.push({ t: 'warn', msg: `RA/RB 低于典型下限 ${fmtR(chip.rMin)}：DIS 放电管导通初期电流粗略上限 ≈ Vcc/RA + (2·Vcc/3)/RB = ${sig(idis * 1e3, 3)} mA（未计放电管压降）。请按 ${chip.label} 的数据手册核对 DIS 脚允许电流与功耗，不要只凭一个固定阻值判断安全。` });
             }
-            if (RA < 1e3) {
-                warns.push({ t: 'warn', msg: `RA = ${fmtR(RA)} < 1kΩ：电阻过小，建议 RA ≥ 1kΩ（典型 1kΩ~1MΩ）。` });
-            }
-            if (vcc < 4.5 || vcc > 16) {
-                warns.push({ t: 'warn', msg: 'Vcc = ' + sig(vcc, 3) + 'V：若使用 TI NE555，其推荐工作电源范围为 4.5~16V，绝对最大额定值为 18V。其他厂商及 CMOS 版本的范围可能不同，请以手中器件的具体数据手册为准。' });
+            if (chip.vccMin && (vcc < chip.vccMin || vcc > chip.vccMax)) {
+                warns.push({ t: 'warn', msg: `Vcc = ${sig(vcc, 3)}V 超出当前器件档位（${chip.label}）的典型范围 ${chip.vccMin}~${chip.vccMax}V。${chip.vccNote}` });
             }
             if (f >= 36500 && f <= 39500) {
                 warns.push({ t: 'info', msg: `当前频率 ${fmtFreq(f)} ≈ 38kHz，接近红外遥控载波频段（HS0038 / VS1838B 等接收头中心 38kHz）。实际频率受 C 容差影响较大，量产建议用 38kHz 晶振基准或 MCU PWM。` });
@@ -453,12 +482,13 @@
         }
 
         // ---------- 事件绑定 ----------
-        ['ra', 'ra-unit', 'rb', 'rb-unit', 'c', 'c-unit', 'vcc'].forEach(id => {
+        ['chip', 'ra', 'ra-unit', 'rb', 'rb-unit', 'c', 'c-unit', 'vcc'].forEach(id => {
             $(id).addEventListener('input', calc);
             $(id).addEventListener('change', calc);
         });
 
         $('btn-default').addEventListener('click', () => {
+            $('chip').value = 'cmos';
             $('ra').value = 20; $('ra-unit').value = '1e3';
             $('rb').value = 30; $('rb-unit').value = '1e3';
             $('c').value = 470; $('c-unit').value = '1e-12';
