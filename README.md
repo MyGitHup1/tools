@@ -21,6 +21,10 @@ tools/
     │   └── index.html
     └── bom-organizer/          # BOM 整理工具
         └── index.html
+    ├── 555-timer-calc/         # 555 定时器频率计算
+    │   └── index.html
+    └── resistor-parallel-calc/ # 电阻并联计算器 · 目标反推
+        └── index.html
 ```
 
 ## 添加新工具
@@ -50,3 +54,5 @@ tools/
 | [JSON 格式化工具](tools/json-formatter/index.html) | 在线 JSON 格式化/压缩/校验，语法高亮，Key 排序，节点统计，Ctrl+Enter 快捷格式化 |
 | [高压电源设计工具箱](tools/hv-design/index.html) | 四大模块：分压器设计(自动算串联数/标准阻值/功耗)、RC充放电曲线、功率热耗散结温、电容储能TNT当量 |
 | [BOM 整理工具](tools/bom-organizer/index.html) | 粘贴物料清单自动分类排序(19类)、统计概览、分类筛选，支持导出CSV/Excel和复制表格 |
+| [555 定时器频率计算](tools/555-timer-calc/index.html) | 555 无稳态振荡器：RA/RB/C 实时算频率、周期、占空比，动态电路图与波形，按 NE555/CMOS 切换告警阈值 |
+| [电阻并联计算器](tools/resistor-parallel-calc/index.html) | 任意数量电阻并联求总阻；按目标阻值与容差用 E24 反推 1~4 颗组合，手头库存优先、功率与耐压估算 |

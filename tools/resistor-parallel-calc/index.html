@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电阻并联计算器 · 目标反推</title>
+<style>
+  :root{
+    --bg:#070b16;
+    --card:rgba(18,28,50,.72);
+    --card-solid:#101a30;
+    --line:rgba(110,150,230,.18);
+    --text:#e6eeff;
+    --sub:#8ea3c8;
+    --primary:#4f8bff;
+    --cyan:#37d4e6;
+    --green:#34d399;
+    --orange:#fbbf24;
+    --red:#fb7185;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{background:var(--bg);}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    min-height:100vh;
+    padding:18px 14px 48px;
+    background-image:
+      radial-gradient(900px 420px at 12% -8%, rgba(79,139,255,.20), transparent 60%),
+      radial-gradient(760px 380px at 100% 8%, rgba(55,212,230,.14), transparent 55%),
+      radial-gradient(600px 500px at 50% 110%, rgba(124,92,255,.12), transparent 60%);
+    background-attachment:fixed;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+  header{padding:6px 2px 16px;}
+  .back{display:inline-block;font-size:12px;color:var(--sub);text-decoration:none;margin-bottom:10px;padding:5px 11px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);transition:.18s;}
+  .back:hover{color:#8fd0ff;border-color:rgba(55,212,230,.5);}
+  header h1{
+    font-size:23px;font-weight:800;letter-spacing:.5px;
+    background:linear-gradient(90deg,#7db4ff,#37d4e6 55%,#9d8cff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  header p{font-size:13px;color:var(--sub);margin-top:7px;line-height:1.6;}
+
+  /* tabs */
+  .tabs{
+    display:flex;gap:6px;padding:5px;border-radius:13px;
+    background:rgba(255,255,255,.05);border:1px solid var(--line);
+    margin-bottom:14px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(10px);
+  }
+  .tab-btn{
+    flex:1;height:40px;border:none;border-radius:9px;background:transparent;
+    color:var(--sub);font-size:14px;font-weight:600;cursor:pointer;transition:.2s;
+  }
+  .tab-btn.active{
+    color:#fff;background:linear-gradient(135deg,rgba(79,139,255,.9),rgba(55,212,230,.8));
+    box-shadow:0 6px 18px rgba(55,150,255,.28);
+  }
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:14px;backdrop-filter:blur(10px);
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+  }
+  .card h2{font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+  .card h2::before{content:"";width:4px;height:15px;border-radius:2px;background:linear-gradient(var(--cyan),var(--primary));}
+
+  .field-grid{display:grid;grid-template-columns:1fr 104px;gap:10px;margin-bottom:12px;}
+  .field label{display:block;font-size:12px;color:var(--sub);margin:0 0 6px 2px;}
+  input[type=number],select{
+    width:100%;height:42px;border:1px solid var(--line);border-radius:11px;
+    padding:0 12px;font-size:15px;color:var(--text);background:rgba(8,14,28,.7);outline:none;
+    transition:border .18s,box-shadow .18s;
+  }
+  input[type=number]:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(55,212,230,.14);}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  select{padding:0 8px;}
+  select option{background:#0e1830;color:var(--text);}
+
+  .row-head,.r-item{display:grid;grid-template-columns:32px 1fr 92px 38px;gap:9px;align-items:center;}
+  .row-head{font-size:11px;color:var(--sub);padding:2px 0 8px;}
+  .r-item{padding:8px 0;border-top:1px dashed rgba(110,150,230,.14);}
+  .idx{
+    text-align:center;font-size:12px;color:var(--sub);height:42px;line-height:42px;
+    background:rgba(255,255,255,.05);border-radius:9px;
+  }
+  .del{
+    height:42px;border:1px solid rgba(251,113,133,.25);background:rgba(251,113,133,.10);
+    color:var(--red);border-radius:10px;font-size:18px;cursor:pointer;
+  }
+  .del:active{background:rgba(251,113,133,.22);}
+
+  /* 带数量列的库存行 */
+  .row-head.qty,.r-item.qty{grid-template-columns:28px 1fr 76px 62px 36px;gap:8px;}
+  .qty-in{text-align:center;}
+  @media(max-width:430px){
+    .row-head.qty,.r-item.qty{grid-template-columns:24px 1fr 64px 52px 32px;gap:6px;}
+  }
+  .stock-toggle{display:flex;align-items:center;gap:10px;margin:2px 0 12px;}
+  .switch{display:flex;align-items:center;gap:9px;font-size:13px;color:#c4d4f0;cursor:pointer;user-select:none;}
+  .switch input{width:18px;height:18px;accent-color:var(--cyan);cursor:pointer;}
+  .stock-hint{font-size:12px;color:var(--sub);line-height:1.65;margin-top:10px;}
+  .tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:3px;vertical-align:middle;white-space:nowrap;}
+  .tag.own{background:rgba(52,211,153,.16);color:var(--green);border:1px solid rgba(52,211,153,.32);}
+  .tag.buy{background:rgba(79,139,255,.16);color:#9fc0ff;border:1px solid rgba(79,139,255,.32);}
+
+  .btns{display:flex;gap:10px;margin-top:14px;}
+  .btn{flex:1;height:44px;border-radius:12px;border:none;font-size:15px;font-weight:600;cursor:pointer;transition:.18s;}
+  .btn-add{background:linear-gradient(135deg,#2f6bff,#22b8d6);color:#fff;box-shadow:0 8px 20px rgba(47,107,255,.3);}
+  .btn-clear{background:rgba(255,255,255,.07);color:var(--sub);border:1px solid var(--line);}
+  .btn:active{transform:translateY(1px);opacity:.9;}
+
+  .result{
+    border-radius:var(--radius);padding:18px 16px;margin-bottom:14px;
+    background:linear-gradient(135deg,rgba(47,107,255,.22),rgba(55,212,230,.12));
+    border:1px solid rgba(90,160,255,.3);
+  }
+  .result .label{font-size:12px;color:var(--sub);}
+  .result .val{font-size:30px;font-weight:800;margin-top:6px;color:#8fd0ff;letter-spacing:.5px;}
+  .result .val small{font-size:15px;font-weight:600;color:var(--sub);margin-left:4px;}
+  .formula{margin-top:10px;font-size:12.5px;line-height:1.7;color:#b9cdf0;word-break:break-all;}
+  .meta{margin-top:8px;font-size:12px;color:var(--sub);}
+  .warn{margin-top:8px;font-size:12.5px;color:var(--orange);line-height:1.6;}
+
+  /* 推荐方案 */
+  .stat{font-size:12.5px;color:var(--sub);line-height:1.7;margin-bottom:12px;}
+  .stat b{color:#9fd0ff;font-weight:700;}
+  .plan{
+    border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:11px;
+    background:rgba(10,18,36,.6);
+  }
+  .plan-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap;}
+  .plan-title{font-size:13.5px;font-weight:700;color:#dbe8ff;}
+  .chip{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;}
+  .chip.cnt{background:rgba(79,139,255,.18);color:#9fc0ff;border:1px solid rgba(79,139,255,.3);}
+  .chip.good{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3);}
+  .chip.ok{background:rgba(251,191,36,.15);color:var(--orange);border:1px solid rgba(251,191,36,.3);}
+  .chip.bad{background:rgba(251,113,133,.15);color:var(--red);border:1px solid rgba(251,113,133,.3);}
+  .plan-line{font-size:13px;line-height:1.75;color:#c4d4f0;}
+  .plan-line .k{color:var(--sub);}
+  .plan-line .hl{color:#7fe3f0;font-weight:700;}
+  .plan-line .std{color:#a7f3d0;font-weight:700;}
+  .alt{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(110,150,230,.16);font-size:12px;color:var(--sub);line-height:1.7;}
+  .power{margin-top:7px;font-size:12px;color:var(--orange);line-height:1.6;}
+  .empty{text-align:center;color:var(--sub);font-size:13.5px;padding:26px 10px;line-height:1.8;}
+
+  .info{font-size:13px;color:#b6c8e6;line-height:1.85;}
+  .info h3{color:#9fc0ff;font-size:14px;margin:14px 0 6px;}
+  .info h3:first-child{margin-top:0;}
+  .info p{margin-bottom:6px;}
+  .info .eq{
+    background:rgba(8,14,28,.7);border:1px solid var(--line);border-radius:10px;
+    padding:9px 12px;margin:7px 0;font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:13px;color:#8fd0ff;overflow-x:auto;
+  }
+  .info .note{color:var(--orange);}
+  .info ul{padding-left:18px;}
+  .info li{margin-bottom:5px;}
+  .hidden{display:none!important;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="../../index.html">&larr; 返回工具箱</a>
+    <h1>电阻并联计算器 · 目标反推</h1>
+    <p>任意数量电阻并联实时计算；输入目标阻值与允许误差，自动用 E24 常规阻值推荐最多 4 颗的并联组合。</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="calc">并联计算</button>
+    <button class="tab-btn" data-tab="target">目标反推</button>
+  </div>
+
+  <!-- ============ 视图一：并联计算 ============ -->
+  <section id="tab-calc">
+    <div class="card">
+      <h2>电阻清单</h2>
+      <div class="row-head">
+        <span>序号</span><span>阻值</span><span>单位</span><span></span>
+      </div>
+      <div id="calcList"></div>
+      <div class="btns">
+        <button class="btn btn-add" id="calcAdd">+ 添加电阻</button>
+        <button class="btn btn-clear" id="calcClear">清空</button>
+      </div>
+    </div>
+
+    <div class="result">
+      <div class="label">并联总阻值</div>
+      <div class="val" id="calcResult">—</div>
+      <div class="formula" id="calcFormula"></div>
+      <div class="meta" id="calcMeta"></div>
+      <div class="warn" id="calcWarn"></div>
+    </div>
+
+    <div class="card info">
+      <h3>并联基础</h3>
+      <p>多个电阻两端接在相同两点上，就是并联。并联时各支路电压相同，总电流等于各支路电流之和，因此等效电阻比任何一个支路都小。</p>
+      <div class="eq">1/R总 = 1/R₁ + 1/R₂ + … + 1/Rₙ</div>
+      <p>两个电阻并联可简化为：</p>
+      <div class="eq">R总 = R₁·R₂ / (R₁ + R₂)</div>
+      <p>例如两个 10 kΩ 并联，得到 5 kΩ。</p>
+      <h3>串联对比</h3>
+      <p>串联时电流相同、电压相加，总电阻为各电阻之和，且比任何一个都大：</p>
+      <div class="eq">R总 = R₁ + R₂ + … + Rₙ</div>
+      <h3>工程提示</h3>
+      <ul>
+        <li>电阻有精度误差（5% / 1% / 0.1%），计算值是理论值，实测会有偏差。</li>
+        <li>功率按 P = U²/R 或 P = I²R 核算；高压、大电流场景建议留 1.5～2 倍功率余量，并关注耐压、爬电距离与温升。</li>
+        <li>单位换算：1 kΩ = 1000 Ω，1 MΩ = 1000 kΩ。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============ 视图二：目标反推 ============ -->
+  <section id="tab-target" class="hidden">
+    <div class="card">
+      <h2>目标阻值与容差</h2>
+      <div class="field-grid">
+        <div class="field">
+          <label>目标阻值</label>
+          <input type="number" id="targetVal" inputmode="decimal" step="any" placeholder="例如 8">
+        </div>
+        <div class="field">
+          <label>单位</label>
+          <select id="targetUnit">
+            <option value="ohm">Ω</option>
+            <option value="kohm" selected>kΩ</option>
+            <option value="mohm">MΩ</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>并联两端电压（可选，用于估算功率）</label>
+          <input type="number" id="targetVoltage" inputmode="decimal" step="any" placeholder="例如 1000">
+        </div>
+        <div class="field">
+          <label>电压单位</label>
+          <select id="voltageUnit">
+            <option value="1" selected>V</option>
+            <option value="1000">kV</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>允许误差（目标 ±）</label>
+          <select id="targetTol">
+            <option value="0.01">1%</option>
+            <option value="0.05" selected>5%</option>
+            <option value="0.10">10%</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>我手头的电阻（可选）</h2>
+      <label class="switch">
+        <input type="checkbox" id="stockUse" checked>
+        <span>优先使用手头电阻，不足部分再用 E24 补齐</span>
+      </label>
+      <div class="row-head qty">
+        <span>序号</span><span>阻值</span><span>单位</span><span>数量</span><span></span>
+      </div>
+      <div id="stockList"></div>
+      <div class="btns">
+        <button class="btn btn-add" id="stockAdd">+ 添加手头电阻</button>
+        <button class="btn btn-clear" id="stockClear">清空</button>
+      </div>
+      <p class="stock-hint">数量填实际颗数（同阻值多行也会自动合并）。推荐时会先消耗库存，卡片中绿色“手头”表示已有、蓝色“需购”表示还要买；不填或关闭开关则只推荐购买方案。</p>
+    </div>
+
+    <div id="recBox"></div>
+
+    <div class="card info">
+      <h3>推荐原理</h3>
+      <p>并联后总阻一定小于任意一颗电阻，因此每颗电阻都不会低于目标下限。程序在 <b>E24 常规阻值</b>（5% 精度系列）中枚举 1～4 颗的所有组合，只保留实际总阻落在“目标 ± 允许误差”内的方案，并过滤掉最大/最小阻值相差 10 倍以上的“超大电阻微调”组合。</p>
+      <p>填入“我手头的电阻”及数量后，推荐会优先消耗库存（绿色“手头”标签），库存不足的部分再用 E24 补齐（蓝色“需购”标签），并按“需购颗数 → 总颗数 → 误差”排序；关闭开关则只给购买方案。</p>
+      <div class="eq">1/R总 = 1/R₁ + 1/R₂ + … + 1/Rₙ</div>
+      <p>例如目标 8 kΩ、允许 5%：单颗 <b>8.2 kΩ</b>（约 +2.5%）即可；也可用两颗 <b>16 kΩ</b> 并联得到精确 8 kΩ。</p>
+      <h3>关于误差</h3>
+      <p>页面误差是“用标称 E24 值算出的理论总阻”相对目标的偏差，尚未计入电阻本身的精度。若选择 1% 容差但仍只用 E24（5% 系列），可能没有满足的组合，此时可改用 E96（1%）系列或实测选配。</p>
+      <h3>功率与耐压</h3>
+      <p>填入并联两端电压后，会按 P = U²/R 估算每颗电阻的功耗，并给出最大单颗功耗与 2 倍额定余量建议。高压场景务必同时核对耐压、爬电距离与温升。</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 通用工具 ---------- */
+  var UNITS = {
+    ohm:  {label:'Ω',  factor:1},
+    kohm: {label:'kΩ', factor:1e3},
+    mohm: {label:'MΩ', factor:1e6}
+  };
+  var E24 = [1.0,1.1,1.2,1.3,1.5,1.6,1.8,2.0,2.2,2.4,2.7,3.0,3.3,3.6,3.9,4.3,4.7,5.1,5.6,6.2,6.8,7.5,8.2,9.1];
+
+  function uid(){ return Math.random().toString(36).slice(2,9); }
+
+  function trimNum(n){
+    if(!isFinite(n)) return '—';
+    // toPrecision 对 >=1e21 或 <1e-6 会返回指数形式，先经 Number 回转为普通十进制串
+    return String(Number(n.toPrecision(6)));
+  }
+  function fmtOhm(ohm){
+    if(!isFinite(ohm)) return '—';
+    if(ohm >= 1e6) return trimNum(ohm/1e6) + ' MΩ';
+    if(ohm >= 1e3) return trimNum(ohm/1e3) + ' kΩ';
+    return trimNum(ohm) + ' Ω';
+  }
+  function nearestE24(ohm){
+    if(!(ohm>0)) return null;
+    var exp=0, x=ohm;
+    while(x>=10){x/=10;exp++;}
+    while(x<1){x*=10;exp--;}
+    var best=1, bd=Infinity;
+    for(var i=0;i<E24.length;i++){
+      var d=Math.abs(E24[i]-x);
+      if(d<bd){bd=d;best=E24[i];}
+    }
+    if(Math.abs(10-x)<bd){best=10;}
+    return best*Math.pow(10,exp);
+  }
+  function parallelOhm(list){
+    var g=0;
+    for(var i=0;i<list.length;i++) g += 1/list[i];
+    return g>0 ? 1/g : Infinity;
+  }
+  function combos(arr,k){
+    var res=[], cur=[];
+    (function rec(start){
+      if(cur.length===k){res.push(cur.slice());return;}
+      for(var i=start;i<arr.length;i++){cur.push(arr[i]);rec(i+1);cur.pop();}
+    })(0);
+    return res;
+  }
+
+  /* ---------- 通用电阻行列表（输入时不重建 DOM，保焦点） ---------- */
+  function createRowList(container, rows, onEdit, opts){
+    opts=opts||{};
+    var withQty=!!opts.withQty;
+    function render(){
+      container.innerHTML='';
+      rows.forEach(function(r,i){
+        var item=document.createElement('div');
+        item.className='r-item'+(withQty?' qty':'');
+        var html=
+          '<div class="idx">'+(i+1)+'</div>'+
+          '<input type="number" inputmode="decimal" step="any" data-id="'+r.id+'" data-field="value" value="'+r.value+'" placeholder="阻值">'+
+          '<select data-id="'+r.id+'" data-field="unit">'+
+            '<option value="ohm"'+(r.unit==='ohm'?' selected':'')+'>Ω</option>'+
+            '<option value="kohm"'+(r.unit==='kohm'?' selected':'')+'>kΩ</option>'+
+            '<option value="mohm"'+(r.unit==='mohm'?' selected':'')+'>MΩ</option>'+
+          '</select>';
+        if(withQty){
+          html+='<input class="qty-in" type="number" inputmode="numeric" step="1" min="1" data-id="'+r.id+'" data-field="qty" value="'+(r.qty==null?'1':r.qty)+'" placeholder="颗">';
+        }
+        html+='<button class="del" data-del="'+r.id+'" title="删除">×</button>';
+        item.innerHTML=html;
+        container.appendChild(item);
+      });
+    }
+    container.addEventListener('input',function(e){
+      if(e.target.tagName!=='INPUT') return;
+      var id=e.target.getAttribute('data-id'); if(!id) return;
+      var field=e.target.getAttribute('data-field')||'value';
+      var r=rows.find(function(x){return x.id===id;});
+      if(r){r[field]=e.target.value;onEdit();}
+    });
+    container.addEventListener('change',function(e){
+      if(e.target.tagName!=='SELECT') return;
+      var id=e.target.getAttribute('data-id'); if(!id) return;
+      var field=e.target.getAttribute('data-field')||'unit';
+      var r=rows.find(function(x){return x.id===id;});
+      if(r){r[field]=e.target.value;onEdit();}
+    });
+    container.addEventListener('click',function(e){
+      var id=e.target.getAttribute('data-del'); if(!id) return;
+      var idx=rows.findIndex(function(x){return x.id===id;});
+      if(idx>=0){rows.splice(idx,1);render();onEdit();}
+    });
+    return {
+      render:render,
+      add:function(v,u,qty,focus){
+        rows.push({id:uid(),value:v==null?'':v,unit:u||'kohm',qty:qty==null?'1':qty});
+        render();
+        onEdit();
+        if(focus!==false){
+          // 只落在"阻值"输入框；带数量列的库存行最后一个 input 是数量框
+          var inputs=Array.prototype.filter.call(
+            container.querySelectorAll('input'),
+            function(x){return x.getAttribute('data-field')==='value';}
+          );
+          var last=inputs[inputs.length-1];
+          if(last){try{last.focus();}catch(e){}last.scrollIntoView({block:'nearest'});}
+        }
+      },
+      clear:function(){rows.length=0;render();onEdit();}
+    };
+  }
+
+  /* ---------- Tab 切换 ---------- */
+  var tabBtns=document.querySelectorAll('.tab-btn');
+  tabBtns.forEach(function(btn){
+    btn.addEventListener('click',function(){
+      tabBtns.forEach(function(b){b.classList.remove('active');});
+      btn.classList.add('active');
+      var t=btn.getAttribute('data-tab');
+      document.getElementById('tab-calc').classList.toggle('hidden',t!=='calc');
+      document.getElementById('tab-target').classList.toggle('hidden',t!=='target');
+    });
+  });
+
+  /* ================= 视图一：并联计算 ================= */
+  var calcRows=[];
+  var calcList=document.getElementById('calcList');
+  var calcResult=document.getElementById('calcResult');
+  var calcFormula=document.getElementById('calcFormula');
+  var calcMeta=document.getElementById('calcMeta');
+  var calcWarn=document.getElementById('calcWarn');
+
+  var calcApi=createRowList(calcList,calcRows,calc);
+  document.getElementById('calcAdd').addEventListener('click',function(){calcApi.add('','kohm');});
+  document.getElementById('calcClear').addEventListener('click',function(){calcApi.clear();});
+
+  function calc(){
+    calcWarn.textContent='';
+    var valid=[], hasZero=false, invalid=false;
+    calcRows.forEach(function(r){
+      var raw=(r.value||'').trim();
+      if(raw==='')return;
+      var v=parseFloat(raw);
+      if(!isFinite(v)||v<0){invalid=true;return;}
+      var unit=UNITS[r.unit];
+      if(!unit){invalid=true;return;}
+      if(v===0){hasZero=true;return;}
+      valid.push({ohm:v*unit.factor, label:raw+unit.label});
+    });
+    if(hasZero){
+      calcResult.innerHTML='0<small>Ω</small>';
+      calcFormula.textContent='存在 0 Ω 支路（短路），总阻值为 0。';
+      calcMeta.textContent='';
+      return;
+    }
+    if(valid.length===0){
+      calcResult.innerHTML='—';
+      calcFormula.textContent='';
+      calcMeta.textContent=calcRows.length===0?'请添加电阻后开始计算。':'暂无有效电阻，请填写大于 0 的阻值。';
+      if(invalid)calcWarn.textContent='存在无效输入（负数或非数字），已忽略。';
+      return;
+    }
+    var g=0, terms=[];
+    valid.forEach(function(it){g+=1/it.ohm;terms.push('1/('+it.label+')');});
+    var total=1/g;
+    calcResult.innerHTML=fmtOhm(total);
+    calcFormula.textContent='1/R总 = '+terms.join(' + ');
+    calcMeta.textContent='有效电阻：'+valid.length+' 个'+(calcRows.length>valid.length?'（已忽略空行）':'');
+    if(invalid)calcWarn.textContent='存在无效输入（负数或非数字），已忽略。';
+  }
+  calcApi.add('10','kohm',false);
+  calcApi.add('10','kohm',false);
+
+  /* ================= 视图二：目标反推（E24 枚举） ================= */
+  var recBox=document.getElementById('recBox');
+  var targetVal=document.getElementById('targetVal');
+  var targetUnit=document.getElementById('targetUnit');
+  var targetTol=document.getElementById('targetTol');
+  var targetVoltage=document.getElementById('targetVoltage');
+  var voltageUnit=document.getElementById('voltageUnit');
+
+  [targetVal,targetUnit,targetTol,targetVoltage,voltageUnit].forEach(function(el){
+    el.addEventListener('input',scheduleRecommend);
+    el.addEventListener('change',scheduleRecommend);
+  });
+
+  var recTimer=null;
+  function scheduleRecommend(){
+    if(recTimer)clearTimeout(recTimer);
+    recTimer=setTimeout(recommend,180);
+  }
+
+  // 手头电阻库存（阻值 + 单位 + 数量）
+  var stockRows=[];
+  var stockList=document.getElementById('stockList');
+  var stockUse=document.getElementById('stockUse');
+  var stockApi=createRowList(stockList,stockRows,scheduleRecommend,{withQty:true});
+  document.getElementById('stockAdd').addEventListener('click',function(){stockApi.add('','kohm','1');});
+  document.getElementById('stockClear').addEventListener('click',function(){stockApi.clear();});
+  stockUse.addEventListener('change',scheduleRecommend);
+  stockApi.add('','kohm','1',false);
+  stockApi.add('','kohm','1',false);
+  stockApi.add('','kohm','1',false);
+
+  // 预填目标，打开即可看到推荐
+  targetVal.value='8';
+  targetUnit.value='kohm';
+  recommend();
+
+  function getTarget(){
+    var v=parseFloat(targetVal.value);
+    if(!isFinite(v)||v<=0)return null;
+    return v*UNITS[targetUnit.value].factor;
+  }
+  function getTol(){
+    var t=parseFloat(targetTol.value);
+    return isFinite(t)&&t>0?t:0.05;
+  }
+  function getVoltage(){
+    var v=parseFloat(targetVoltage.value);
+    if(!isFinite(v)||v<=0)return 0;
+    return v*parseFloat(voltageUnit.value);
+  }
+  // 生成 [lo,hi] 区间内的 E24 标称值（去重、升序）
+  function e24InRange(lo,hi){
+    var out=[];
+    var e0=Math.floor(Math.log10(lo))-1;
+    var e1=Math.ceil(Math.log10(hi))+1;
+    for(var e=e0;e<=e1;e++){
+      for(var i=0;i<E24.length;i++){
+        var v=E24[i]*Math.pow(10,e);
+        if(v>=lo&&v<=hi)out.push(v);
+      }
+    }
+    out.sort(function(a,b){return a-b;});
+    var ded=[];
+    for(var j=0;j<out.length;j++){
+      if(j===0||Math.abs(out[j]-out[j-1])>1e-9)ded.push(out[j]);
+    }
+    return ded;
+  }
+
+  // 分档按"误差占允许容差的比例"判断，避免选 ±10% 时把合格方案标红
+  function errChip(err, tol){
+    var r=Math.abs(err)/Math.max(tol*100,1e-9);
+    if(r<0.25)return '<span class="chip good">误差 '+(err>=0?'+':'')+err.toFixed(2)+'%</span>';
+    if(r<0.75)return '<span class="chip ok">误差 '+(err>=0?'+':'')+err.toFixed(2)+'%</span>';
+    return '<span class="chip bad">误差 '+(err>=0?'+':'')+err.toFixed(2)+'%（接近容差上限）</span>';
+  }
+
+  function planCard(p, V, tol){
+    // 同阻值聚合，区分手头 / 需购数量
+    var agg=[];
+    p.items.forEach(function(it){
+      var f=null;
+      for(var i=0;i<agg.length;i++){
+        if(Math.abs(agg[i].r-it.r)/agg[i].r<1e-6){f=agg[i];break;}
+      }
+      if(!f){f={r:it.r,own:0,buy:0};agg.push(f);}
+      if(it.own)f.own++;else f.buy++;
+    });
+    var line=agg.map(function(f){
+      var txt=fmtOhm(f.r);
+      var tot=f.own+f.buy;
+      if(tot>1)txt+=' ×'+tot;
+      var tag='';
+      if(f.own>0&&f.buy>0)tag=' <span class="tag own">手头'+f.own+'</span><span class="tag buy">购'+f.buy+'</span>';
+      else if(f.own>0)tag=' <span class="tag own">手头</span>';
+      else tag=' <span class="tag buy">需购</span>';
+      return '<span class="hl">'+txt+'</span>'+tag;
+    }).join(' ∥ ');
+
+    var title;
+    if(p.buy===0)title='全部使用手头电阻';
+    else if(p.own===0)title='购买常规电阻';
+    else title='手头 '+p.own+' 颗 + 购买 '+p.buy+' 颗';
+
+    var html='<div class="plan">';
+    html+='<div class="plan-top"><span class="plan-title">'+title+'</span>';
+    html+='<span class="chip cnt">共 '+p.n+' 颗</span>';
+    if(p.buy>0)html+='<span class="chip ok">需购 '+p.buy+' 颗</span>';
+    html+=errChip(p.err, tol)+'</div>';
+    html+='<div class="plan-line">'+line+'</div>';
+    html+='<div class="plan-line"><span class="k">实际并联：</span><span class="std">'+fmtOhm(p.actual)+'</span></div>';
+
+    if(V>0){
+      var maxP=0;
+      p.items.forEach(function(it){
+        var pw=V*V/it.r;
+        if(pw>maxP)maxP=pw;
+      });
+      html+='<div class="power">按 '+trimNum(V)+' V 估算：最大单颗功耗约 '+
+            trimNum(maxP)+' W，建议额定功率 ≥ '+trimNum(maxP*2)+' W（2 倍余量）；'+
+            '并联时每颗电阻均承受完整电压 '+trimNum(V)+' V，需同时核对额定耐压、爬电距离与温升。</div>';
+      if(maxP>100)html+='<div class="power">功耗数值极大，请核对电压单位（V / kV）与阻值数量级是否填错。</div>';
+    }
+    html+='</div>';
+    return html;
+  }
+
+  // 解析手头库存，合并相同阻值，返回 [{r:欧姆, count:颗数}]
+  function getStockGroups(){
+    var arr=[];
+    stockRows.forEach(function(r){
+      var raw=(r.value||'').trim();
+      if(raw==='')return;
+      var v=parseFloat(raw);
+      if(!(v>0))return;
+      var q=parseInt(r.qty,10);
+      if(!(q>=1))return; // 数量填 0 / 无效视为没有，不再当成 1 颗
+      var ohm=v*UNITS[r.unit].factor;
+      var hit=null;
+      for(var i=0;i<arr.length;i++){
+        if(Math.abs(arr[i].r-ohm)/Math.max(arr[i].r,ohm)<1e-6){hit=arr[i];break;}
+      }
+      if(hit)hit.count+=q;else arr.push({r:ohm,count:q});
+    });
+    return arr;
+  }
+
+  function recommend(){
+    var T=getTarget();
+    var V=getVoltage();
+    var box=recBox;
+
+    if(!T){
+      box.innerHTML='<div class="card"><div class="empty">请输入大于 0 的目标阻值。</div></div>';
+      return;
+    }
+
+    var tol=getTol();
+    var lo=T*(1-tol), hi=T*(1+tol);
+    var Gmin=1/hi, Gmax=1/lo;
+
+    var useStock=stockUse.checked;
+    var stockArr=useStock?getStockGroups():[];
+    var stockKinds=stockArr.length;
+    var stockCount=stockArr.reduce(function(s,x){return s+x.count;},0);
+
+    // 候选阻值：E24 常规值（可重复购买）+ 手头库存（受数量限制）
+    // 超过 100T 的 E24 电阻贡献不足 1%，等价于少一颗，故只枚举到 100T；
+    // 库存值不受此限，但小于 lo 的电阻并联后必然更低，直接剔除。
+    var groups=[];
+    e24InRange(lo,T*100).forEach(function(r){groups.push({r:r,own:0,buy:4});});
+    stockArr.forEach(function(s){
+      if(s.r<lo)return;
+      var hit=null;
+      for(var i=0;i<groups.length;i++){
+        if(Math.abs(groups[i].r-s.r)/groups[i].r<1e-6){hit=groups[i];break;}
+      }
+      if(hit)hit.own+=s.count;
+      else groups.push({r:s.r,own:s.count,buy:0});
+    });
+    groups.sort(function(a,b){return a.r-b.r;});
+
+    var plans=[];
+    // 按阻值升序、每种阻值一次性选 k 颗（k=0..可选用量），避免重复组合
+    function dfs(start,rem,g,items){
+      if(rem===0){
+        if(g>=Gmin&&g<=Gmax){
+          var actual=1/g;
+          var err=(actual-T)/T*100;
+          var own=0,buy=0,minR=Infinity,maxR=0;
+          items.forEach(function(it){
+            if(it.own)own++;else buy++;
+            if(it.r<minR)minR=it.r;
+            if(it.r>maxR)maxR=it.r;
+          });
+          plans.push({
+            items:items.slice(),n:items.length,own:own,buy:buy,
+            actual:actual,err:err,ratio:maxR/minR
+          });
+        }
+        return;
+      }
+      for(var i=start;i<groups.length;i++){
+        var grp=groups[i];
+        // 剩余颗数全选当前阻值仍达不到下限，则更大阻值也不行
+        if(g+rem/grp.r<Gmin)break;
+        // 电导已超上限，再并联只会更大
+        if(g>Gmax)return;
+        var maxTake=Math.min(rem,grp.own+grp.buy);
+        for(var k=1;k<=maxTake;k++){
+          if(g+k/grp.r>Gmax)break;
+          var takeOwn=Math.min(k,grp.own);
+          var takeBuy=k-takeOwn;
+          var add=[];
+          for(var a=0;a<takeOwn;a++)add.push({r:grp.r,own:true});
+          for(var b=0;b<takeBuy;b++)add.push({r:grp.r,own:false});
+          dfs(i+1,rem-k,g+k/grp.r,items.concat(add));
+        }
+      }
+    }
+    for(var n=1;n<=4;n++)dfs(0,n,0,[]);
+
+    // 剔除"一颗接近目标 + 一颗超大阻值微调"这类组合：
+    // 大阻值对总阻贡献极小，却多一颗料、多一份容差且功耗集中在小阻值上，工程意义不大
+    plans=plans.filter(function(p){return p.ratio<=10;});
+
+    // 优先少购买；购买数相同时优先消耗更多手头电阻；再比总颗数、误差、均衡度
+    plans.sort(function(a,b){
+      if(a.buy!==b.buy)return a.buy-b.buy;
+      if(a.own!==b.own)return b.own-a.own;
+      if(a.n!==b.n)return a.n-b.n;
+      if(Math.abs(a.err)!==Math.abs(b.err))return Math.abs(a.err)-Math.abs(b.err);
+      return a.ratio-b.ratio;
+    });
+
+    var shown=plans.slice(0,12);
+    var zeroBuy=plans.filter(function(p){return p.buy===0;}).length;
+    var html='<div class="card">';
+    html+='<div class="stat">目标 <b>'+fmtOhm(T)+'</b>，允许误差 <b>±'+(tol*100).toFixed(0)+'%</b>（'+fmtOhm(lo)+' ~ '+fmtOhm(hi)+'）。';
+    if(useStock&&stockKinds>0){
+      html+='已录入手头 <b>'+stockKinds+'</b> 种共 <b>'+stockCount+'</b> 颗，优先消耗库存；枚举 1～4 颗共找到 <b>'+plans.length+'</b> 个组合，其中 <b>'+zeroBuy+'</b> 个无需购买。';
+    }else{
+      html+='在 E24 常规值中枚举 1～4 颗，共找到 <b>'+plans.length+'</b> 个满足条件的组合。';
+    }
+    html+='以下为推荐的 '+shown.length+' 个（按需购颗数、总颗数、误差排序；已忽略最大/最小阻值相差 10 倍以上的微调组合）。';
+    if(plans.length===0){
+      html+='<div class="empty">当前容差与库存下没有找到 1～4 颗的组合。<br>可放宽误差、补充手头电阻，或改用串联 / 混联；若只看 E24 购买方案，可关闭“优先使用手头电阻”。</div>';
+    }
+    html+='</div>';
+    shown.forEach(function(p){html+=planCard(p,V,tol);});
+    box.innerHTML=html;
+  }
+})();
+</script>
